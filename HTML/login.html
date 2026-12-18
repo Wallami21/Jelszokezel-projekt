@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bejelentkezés - Jelszókezelő</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f2f4f8;
+      display: flex;
+      justify-content: center;
+      padding-top: 100px;
+    }
+    form {
+      background: #fff;
+      padding: 24px 28px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      width: 320px;
+    }
+    h1 { font-size: 20px; margin-top: 0; }
+    label { display: block; margin: 14px 0 4px; font-size: 14px; }
+    input {
+      width: 100%;
+      padding: 8px;
+      box-sizing: border-box;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      background: #3b6cf6;
+      color: #fff;
+      width: 100%;
+      margin-top: 20px;
+      padding: 10px;
+    }
+    #hiba { color: #c62828; font-size: 14px; margin: 12px 0 0; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <form id="loginForm">
+    <h1>Bejelentkezés</h1>
+
+    <label for="felhasznalo">Felhasználónév</label>
+    <input type="text" id="felhasznalo" name="felhasznalo" autocomplete="username" required>
+
+    <label for="jelszo">Jelszó</label>
+    <input type="password" id="jelszo" name="jelszo" autocomplete="current-password" required>
+
+    <p id="hiba"></p>
+    <button type="submit">Belépés</button>
+  </form>
+
+  <script>
+    const form = document.getElementById('loginForm');
+    const hibaElem = document.getElementById('hiba');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hibaElem.textContent = '';
+
+      try {
+        // A szerver ellenőrzi az adatokat, mi csak elküldjük
+        const valasz = await fetch('/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            felhasznalo: form.felhasznalo.value,
+            jelszo: form.jelszo.value
+          })
+        });
+
+        if (valasz.ok) {
+          if (valasz.ok) {
+          window.location.href = '/jelszavak';
+        }
+        } else {
+          hibaElem.textContent = 'Hibás felhasználónév vagy jelszó!';
+          form.jelszo.value = '';
+        }
+      } catch (err) {
+        hibaElem.textContent = 'A szerver nem elérhető.';
+      }
+    });
+  </script>
+</body>
+</html>

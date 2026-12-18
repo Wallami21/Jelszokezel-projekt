@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jelszókezelő</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f2f4f8;
+      display: flex;
+      justify-content: center;
+      padding-top: 60px;
+    }
+    form {
+      background: #fff;
+      padding: 24px 28px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      width: 320px;
+    }
+    h1 { font-size: 20px; margin-top: 0; }
+    label { display: block; margin: 14px 0 4px; font-size: 14px; }
+    input {
+      width: 100%;
+      padding: 8px;
+      box-sizing: border-box;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    .jelszo-sor { display: flex; gap: 6px; }
+    .jelszo-sor button { width: 80px; }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      background: #3b6cf6;
+      color: #fff;
+      padding: 8px;
+    }
+    #mentes { width: 100%; margin-top: 20px; padding: 10px; }
+
+    /* Lista + kereső */
+    .oldal { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+    .lista-doboz {
+      background: #fff;
+      padding: 24px 28px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      width: 760px;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+    #kereso { margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid #eee;
+      white-space: nowrap;
+    }
+    th { background: #f7f8fb; }
+    .kicsi { padding: 2px 8px; font-size: 12px; margin-left: 6px; }
+    #nincsTalalat { color: #888; font-size: 14px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="oldal">
+  <form id="jelszoForm">
+    <h1>Új bejegyzés</h1>
+
+    <label for="felhasznalo">Felhasználónév</label>
+    <input type="text" id="felhasznalo" name="felhasznalo">
+
+    <label for="email">E-mail cím</label>
+    <input type="email" id="email" name="email">
+
+    <label for="weboldal">Weboldal linkje</label>
+    <input type="url" id="weboldal" name="weboldal" placeholder="https://pelda.hu" required>
+
+    <label for="jelszo">Jelszó</label>
+    <div class="jelszo-sor">
+      <input type="password" id="jelszo" name="jelszo" required>
+      <button type="button" id="mutat">Mutat</button>
+    </div>
+
+    <button type="submit" id="mentes">Mentés</button>
+  </form>
+
+  <div class="lista-doboz">
+    <h1>Mentett accountok</h1>
+    <input type="search" id="kereso" placeholder="Keresés (név, e-mail, weboldal)...">
+    <table>
+      <thead>
+        <tr>
+          <th>Weboldal</th>
+          <th>Felhasználónév</th>
+          <th>E-mail</th>
+          <th>Jelszó</th>
+        </tr>
+      </thead>
+      <tbody id="lista"></tbody>
+    </table>
+    <p id="nincsTalalat">Nincs találat.</p>
+  </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('jelszoForm');
+    const jelszoInput = document.getElementById('jelszo');
+    const mutatGomb = document.getElementById('mutat');
+
+    // Jelszó megjelenítése / elrejtése
+    mutatGomb.addEventListener('click', () => {
+      const rejtett = jelszoInput.type === 'password';
+      jelszoInput.type = rejtett ? 'text' : 'password';
+      mutatGomb.textContent = rejtett ? 'Elrejt' : 'Mutat';
+    });
+
+    // Beküldés: egyelőre csak összegyűjtjük az adatokat
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      // Legalább az egyik kell: felhasználónév vagy e-mail
+      if (!form.felhasznalo.value.trim() && !form.email.value.trim()) {
+        alert('Adj meg felhasználónevet vagy e-mail címet!');
+        return;
+      }
+      const adat = {
+        felhasznalo: form.felhasznalo.value,
+        email: form.email.value,
+        weboldal: form.weboldal.value,
+        jelszo: form.jelszo.value
+      };
+      const response = await ("/jelszavak",{
+        method:"POST",
+        headers:{'Content-Type': 'application/json'},
+        body: JSON.stringify(adat)
+    });
+    if (response.ok){
+      alert("bajvan"+ response.status)
+    }
+      listaKirajzol();
+      form.reset();
+    });
+
+    // ---- Lista és keresés ----
+    const listaElem = document.getElementById('lista');
+    const keresoElem = document.getElementById('kereso');
+    const nincsTalalat = document.getElementById('nincsTalalat');
+
+    // Ez a tömb lesz az adatbázisból érkező adat helye
+    let accountok = [];
+
+    // Később ezt cseréld le a backend hívására, pl.:
+    // async function betolt() {
+    //   const valasz = await fetch('http://localhost:3000/api/accountok');
+    //   accountok = await valasz.json();
+    //   listaKirajzol();
+    // }
+    // betolt();
+
+    // Biztonságos kiírás (ne értelmezze a böngésző HTML-ként a szöveget)
+    function szoveg(s) {
+      const d = document.createElement('div');
+      d.textContent = s || '';
+      return d.innerHTML;
+    }
+
+    function listaKirajzol() {
+      const keres = keresoElem.value.toLowerCase().trim();
+
+      // Szűrés: bármelyik mező tartalmazza a keresett szöveget
+      const talalatok = accountok.filter(a =>
+        (a.felhasznalo || '').toLowerCase().includes(keres) ||
+        (a.email || '').toLowerCase().includes(keres) ||
+        (a.weboldal || '').toLowerCase().includes(keres)
+      );
+
+      listaElem.innerHTML = talalatok.map(a => {
+        const i = accountok.indexOf(a); // az eredeti tömbbeli hely, ezzel azonosítjuk
+        return `
+        <tr>
+          <td><a href="${szoveg(a.weboldal)}">${szoveg(a.weboldal)}<a></td>
+          <td>${szoveg(a.felhasznalo) || '-'}
+            <button class="kicsi" data-muvelet="masol" data-mit="felhasznalo" data-i="${i}">Másol</button></td>
+          <td>${szoveg(a.email) || '-'}
+            <button class="kicsi" data-muvelet="masol" data-mit="email" data-i="${i}">Másol</button></td>
+          <td><span id="jelszo-${i}">••••••••</span>
+            <button class="kicsi" data-muvelet="mutat" data-i="${i}">Mutat</button>
+            <button class="kicsi" data-muvelet="masol" data-mit="jelszo" data-i="${i}">Másol</button></td>
+        </tr>`;
+      }).join('');
+
+      nincsTalalat.style.display = talalatok.length ? 'none' : 'block';
+    }
+
+    // Gombok kezelése (egyetlen figyelő a teljes listán)
+    listaElem.addEventListener('click', async (e) => {
+      const gomb = e.target.closest('button[data-muvelet]');
+      if (!gomb) return;
+      const account = accountok[gomb.dataset.i];
+
+      if (gomb.dataset.muvelet === 'masol') {
+        await navigator.clipboard.writeText(account[gomb.dataset.mit] || '');
+        const regi = gomb.textContent;
+        gomb.textContent = 'Kimásolva!';
+        setTimeout(() => (gomb.textContent = regi), 1200);
+      }
+
+      if (gomb.dataset.muvelet === 'mutat') {
+        const span = document.getElementById('jelszo-' + gomb.dataset.i);
+        const rejtett = span.textContent === '••••••••';
+        span.textContent = rejtett ? account.jelszo : '••••••••';
+        gomb.textContent = rejtett ? 'Elrejt' : 'Mutat';
+      }
+    });
+
+    // Minden betűleütésnél újraszűrünk
+    keresoElem.addEventListener('input', listaKirajzol);
+    listaKirajzol();
+  </script>
+</body>
+</html>
