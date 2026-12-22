@@ -61,6 +61,7 @@
     }
     th { background: #f7f8fb; }
     .kicsi { padding: 2px 8px; font-size: 12px; margin-left: 6px; }
+    .torles { background: #d32f2f; }
     #nincsTalalat { color: #888; font-size: 14px; display: none; }
   </style>
 </head>
@@ -97,6 +98,7 @@
           <th>Felhasználónév</th>
           <th>E-mail</th>
           <th>Jelszó</th>
+          <th></th>
         </tr>
       </thead>
       <tbody id="lista"></tbody>
@@ -132,16 +134,16 @@
         weboldal: form.weboldal.value,
         jelszo: form.jelszo.value
       };
-      const response = await ("/jelszavak",{
+      const response = await fetch("/jelszavak",{
         method:"POST",
         headers:{'Content-Type': 'application/json'},
         body: JSON.stringify(adat)
     });
-    if (response.ok){
+    if (!response.ok){
       alert("bajvan"+ response.status)
     }
-      listaKirajzol();
       form.reset();
+      betolt();
     });
 
     // ---- Lista és keresés ----
@@ -152,13 +154,12 @@
     // Ez a tömb lesz az adatbázisból érkező adat helye
     let accountok = [];
 
-    // Később ezt cseréld le a backend hívására, pl.:
-    // async function betolt() {
-    //   const valasz = await fetch('http://localhost:3000/api/accountok');
-    //   accountok = await valasz.json();
-    //   listaKirajzol();
-    // }
-    // betolt();
+     async function betolt() {
+       const valasz = await fetch('/adatok');
+      accountok = await valasz.json();
+       listaKirajzol();
+     }
+     betolt();
 
     // Biztonságos kiírás (ne értelmezze a böngésző HTML-ként a szöveget)
     function szoveg(s) {
@@ -181,7 +182,7 @@
         const i = accountok.indexOf(a); // az eredeti tömbbeli hely, ezzel azonosítjuk
         return `
         <tr>
-          <td><a href="${szoveg(a.weboldal)}">${szoveg(a.weboldal)}<a></td>
+          <td><a href="${szoveg(a.weboldal)}">${szoveg(a.weboldal)}</a></td>
           <td>${szoveg(a.felhasznalo) || '-'}
             <button class="kicsi" data-muvelet="masol" data-mit="felhasznalo" data-i="${i}">Másol</button></td>
           <td>${szoveg(a.email) || '-'}
@@ -189,6 +190,7 @@
           <td><span id="jelszo-${i}">••••••••</span>
             <button class="kicsi" data-muvelet="mutat" data-i="${i}">Mutat</button>
             <button class="kicsi" data-muvelet="masol" data-mit="jelszo" data-i="${i}">Másol</button></td>
+          <td><button class="kicsi torles" data-muvelet="torol" data-i="${i}">Törlés</button></td>
         </tr>`;
       }).join('');
 
@@ -206,6 +208,17 @@
         const regi = gomb.textContent;
         gomb.textContent = 'Kimásolva!';
         setTimeout(() => (gomb.textContent = regi), 1200);
+      }
+
+      if (gomb.dataset.muvelet === 'torol') {
+        if (!confirm('Biztosan törlöd ezt a bejegyzést?')) return;
+        // Az adatbázisbeli azonosító alapján törlünk, nem a tömbbeli hely alapján
+        const valasz = await fetch('/jelszavak/' + account.id, { method: 'DELETE' });
+        if (!valasz.ok) {
+          alert('Nem sikerült a törlés: ' + valasz.status);
+          return;
+        }
+        await betolt(); // újratöltjük a listát a szerverről
       }
 
       if (gomb.dataset.muvelet === 'mutat') {
